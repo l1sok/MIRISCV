@@ -465,8 +465,112 @@ module miriscv_core
     .m_rvfi_mem_we_o     ( rvfi_mem_we     [m] ),
     .m_rvfi_mem_size_o   ( rvfi_mem_size   [m] ),
     .m_rvfi_mem_addr_o   ( rvfi_mem_addr   [m] ),
-    .m_rvfi_mem_wdata_o  ( rvfi_mem_wdata  [m] ),
-    .m_rvfi_mem_rdata_o  ( rvfi_mem_rdata  [m] )
+    .m_rvfi_mem_wdata_o  ( rvfi_mem_wdata  [m] )
+  );
+
+
+  //////////////////////
+  // Write_back stage //
+  //////////////////////
+
+  miriscv_write_back_stage
+  #(
+    .RVFI ( RVFI )
+  )
+  i_write_back_stage
+  (
+    .clk_i               ( clk_i               ),
+    .arstn_i             ( arstn_i             ),
+
+    .cu_kill_m_i         ( cu_kill         [m] ),
+    .cu_stall_m_i        ( cu_stall        [m] ),
+    .m_stall_req_o       ( cu_stall_req    [m] ),
+
+    .e_valid_i           ( valid           [e] ),
+
+    .e_alu_result_i      ( alu_result      [e] ),
+    .e_mdu_result_i      ( mdu_result      [e] ),
+
+    .e_mem_req_i         ( mem_req         [e] ),
+    .e_mem_we_i          ( mem_we          [e] ),
+    .e_mem_size_i        ( mem_size        [e] ),
+    .e_mem_addr_i        ( mem_addr        [e] ),
+    .e_mem_data_i        ( mem_data        [e] ),
+
+    .e_gpr_wr_en_i       ( gpr_wr_en       [e] ),
+    .e_gpr_wr_addr_i     ( gpr_wr_addr     [e] ),
+    .e_gpr_src_sel_i     ( gpr_src_sel     [e] ),
+
+    .e_branch_i          ( branch          [e] ),
+    .e_jal_i             ( jal             [e] ),
+    .e_jalr_i            ( jalr            [e] ),
+    .e_target_pc_i       ( target_pc       [e] ),
+    .e_next_pc_i         ( next_pc         [e] ),
+    .e_prediction_i      ( prediction      [e] ),
+    .e_br_j_taken_i      ( br_j_taken      [e] ),
+
+    .m_valid_o           ( valid           [m] ),
+    .m_gpr_wr_en_o       ( gpr_wr_en       [m] ),
+    .m_gpr_wr_addr_o     ( gpr_wr_addr     [m] ),
+    .m_gpr_wr_data_o     ( gpr_wr_data     [m] ),
+
+    .m_branch_o          ( branch          [m] ),
+    .m_jal_o             ( jal             [m] ),
+    .m_jalr_o            ( jalr            [m] ),
+    .m_target_pc_o       ( target_pc       [m] ),
+    .m_next_pc_o         ( next_pc         [m] ),
+    .m_prediction_o      ( prediction      [m] ),
+    .m_br_j_taken_o      ( br_j_taken      [m] ),
+
+    .data_rvalid_i       ( data_rvalid_i       ),
+    .data_rdata_i        ( data_rdata_i        ),
+    .data_req_o          ( data_req_o          ),
+    .data_we_o           ( data_we_o           ),
+    .data_be_o           ( data_be_o           ),
+    .data_addr_o         ( data_addr_o         ),
+    .data_wdata_o        ( data_wdata_o        ),
+
+    .e_rvfi_wb_we_i      ( rvfi_wb_we      [m] ),
+    .e_rvfi_wb_rd_addr_i ( rvfi_wb_rd_addr [m] ),
+    .e_rvfi_instr_i      ( rvfi_instr      [m] ),
+    .e_rvfi_rs1_addr_i   ( rvfi_rs1_addr   [m] ),
+    .e_rvfi_rs2_addr_i   ( rvfi_rs2_addr   [m] ),
+    .e_rvfi_op1_gpr_i    ( rvfi_op1_gpr    [m] ),
+    .e_rvfi_op2_gpr_i    ( rvfi_op2_gpr    [m] ),
+    .e_rvfi_rs1_rdata_i  ( rvfi_rs1_rdata  [m] ),
+    .e_rvfi_rs2_rdata_i  ( rvfi_rs2_rdata  [m] ),
+    .e_rvfi_current_pc_i ( rvfi_current_pc [m] ),
+    .e_rvfi_next_pc_i    ( rvfi_next_pc    [m] ),
+    .e_rvfi_valid_i      ( rvfi_valid      [m] ),
+    .e_rvfi_trap_i       ( rvfi_trap       [m] ),
+    .e_rvfi_intr_i       ( rvfi_intr       [m] ),
+    .e_rvfi_mem_req_i    ( rvfi_mem_req    [m] ),
+    .e_rvfi_mem_we_i     ( rvfi_mem_we     [m] ),
+    .e_rvfi_mem_size_i   ( rvfi_mem_size   [m] ),
+    .e_rvfi_mem_addr_i   ( rvfi_mem_addr   [m] ),
+    .e_rvfi_mem_wdata_i  ( rvfi_mem_wdata  [m] ),
+
+    .m_rvfi_wb_data_o    ( rvfi_wb_data    [w] ),
+    .m_rvfi_wb_we_o      ( rvfi_wb_we      [w] ),
+    .m_rvfi_wb_rd_addr_o ( rvfi_wb_rd_addr [w] ),
+    .m_rvfi_instr_o      ( rvfi_instr      [w] ),
+    .m_rvfi_rs1_addr_o   ( rvfi_rs1_addr   [w] ),
+    .m_rvfi_rs2_addr_o   ( rvfi_rs2_addr   [w] ),
+    .m_rvfi_op1_gpr_o    ( rvfi_op1_gpr    [w] ),
+    .m_rvfi_op2_gpr_o    ( rvfi_op2_gpr    [w] ),
+    .m_rvfi_rs1_rdata_o  ( rvfi_rs1_rdata  [w] ),
+    .m_rvfi_rs2_rdata_o  ( rvfi_rs2_rdata  [w] ),
+    .m_rvfi_current_pc_o ( rvfi_current_pc [w] ),
+    .m_rvfi_next_pc_o    ( rvfi_next_pc    [w] ),
+    .m_rvfi_valid_o      ( rvfi_valid      [w] ),
+    .m_rvfi_trap_o       ( rvfi_trap       [w] ),
+    .m_rvfi_intr_o       ( rvfi_intr       [w] ),
+    .m_rvfi_mem_req_o    ( rvfi_mem_req    [w] ),
+    .m_rvfi_mem_we_o     ( rvfi_mem_we     [w] ),
+    .m_rvfi_mem_size_o   ( rvfi_mem_size   [w] ),
+    .m_rvfi_mem_addr_o   ( rvfi_mem_addr   [w] ),
+    .m_rvfi_mem_wdata_o  ( rvfi_mem_wdata  [w] ),
+    .m_rvfi_mem_rdata_o  ( rvfi_mem_rdata  [w] )
   );
 
 
@@ -486,11 +590,13 @@ module miriscv_core
     .d_stall_req_i      ( cu_stall_req   [d] ),
     .e_stall_req_i      ( cu_stall_req   [e] ),
     .m_stall_req_i      ( cu_stall_req   [m] ),
+    .w_stall_req_i      ( cu_stall_req   [w] ),
 
     .f_valid_i          ( valid          [f] ),
     .d_valid_i          ( valid          [d] ),
     .e_valid_i          ( valid          [e] ),
     .m_valid_i          ( valid          [m] ),
+    .w_valid_i          ( valid          [w] ),
 
     .f_cu_rs1_addr_i    ( cu_rs1_addr    [f] ),
     .f_cu_rs1_req_i     ( cu_rs1_req     [f] ),

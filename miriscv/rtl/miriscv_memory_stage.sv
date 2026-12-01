@@ -1,4 +1,4 @@
-/***********************************************************************************
+ /***********************************************************************************
  * Copyright (C) 2023 National Research University of Electronic Technology (MIET),
  * Institute of Microdevices and Control Systems.
  * See LICENSE file for licensing details.
@@ -161,18 +161,7 @@ module miriscv_memory_stage
   );
 
 
-  ////////////////////////
-  // Writeback data MUX //
-  ////////////////////////
-
-  always_comb begin
-    unique case (e_gpr_src_sel_i)
-      LSU_DATA : m_result = lsu_result;
-      ALU_DATA : m_result = e_alu_result_i;
-      MDU_DATA : m_result = e_mdu_result_i;
-      default  : m_result = e_alu_result_i;
-    endcase
-  end
+  assign m_result = data_wdata_o;
 
   assign m_valid_o       = e_valid_i;
   assign m_gpr_wr_en_o   = e_gpr_wr_en_i & e_valid_i & ~cu_stall_m_i;
