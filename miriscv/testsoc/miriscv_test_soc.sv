@@ -105,16 +105,15 @@ module miriscv_test_soc
       core_data_rvalid_ff  <= 'b0;
     end else begin
       core_data_rvalid_ff <= core_data_req;
-  end
-
-  always_ff @(posedge clk_i) begin
-    if(!arstn_i) begin
-      core_data_rsp_sel_ff <= '0;
-    end else if (core_data_req) begin
-        core_data_rsp_sel_ff <= {core_data_addr[31], core_data_addr[12]};
     end
   end
 
+  always_ff @(posedge clk_i) begin
+    if(!arstn_i) 
+      core_data_rsp_sel_ff <= '0;
+     else if (core_data_req) 
+        core_data_rsp_sel_ff <= {core_data_addr[31], core_data_addr[12]};
+  end
 
   /////////////////
   // SoC modules //
