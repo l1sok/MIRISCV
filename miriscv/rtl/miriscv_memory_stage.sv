@@ -51,9 +51,17 @@ module miriscv_memory_stage
   input  logic                    e_br_j_taken_i,
 
   output logic                    m_valid_o,
+
+  output logic [XLEN-1:0]         m_alu_result_o,
+  output logic [XLEN-1:0]         m_mdu_result_o,
+
+  output logic                    m_mem_req_o,
+  output logic [MEM_ACCESS_W-1:0] m_mem_size_o,
+  output logic [1:0]              m_mem_addr_lu_o,
+
   output logic                    m_gpr_wr_en_o,
   output logic [GPR_ADDR_W-1:0]   m_gpr_wr_addr_o,
-  output logic [XLEN-1:0]         m_gpr_wr_data_o,
+  output logic [WB_SRC_W-1:0]     m_gpr_src_sel_o,
 
   output logic                    m_branch_o,
   output logic                    m_jal_o,
@@ -63,9 +71,7 @@ module miriscv_memory_stage
   output logic                    m_prediction_o,
   output logic                    m_br_j_taken_o,
 
-  // Data memory interface
-  input  logic                    data_rvalid_i,
-  input  logic [XLEN-1:0]         data_rdata_i,
+  // Data memory interface (request)
   output logic                    data_req_o,
   output logic                    data_we_o,
   output logic [XLEN/8-1:0]       data_be_o,
@@ -93,7 +99,6 @@ module miriscv_memory_stage
   input  logic [XLEN-1:0]         e_rvfi_mem_addr_i,
   input  logic [XLEN-1:0]         e_rvfi_mem_wdata_i,
 
-  output logic [XLEN-1:0]         m_rvfi_wb_data_o,
   output logic                    m_rvfi_wb_we_o,
   output logic [GPR_ADDR_W-1:0]   m_rvfi_wb_rd_addr_o,
   output logic [ILEN-1:0]         m_rvfi_instr_o,
@@ -112,9 +117,7 @@ module miriscv_memory_stage
   output logic                    m_rvfi_mem_we_o,
   output logic [MEM_ACCESS_W-1:0] m_rvfi_mem_size_o,
   output logic [XLEN-1:0]         m_rvfi_mem_addr_o,
-  output logic [XLEN-1:0]         m_rvfi_mem_wdata_o,
-  output logic [XLEN-1:0]         m_rvfi_mem_rdata_o
-
+  output logic [XLEN-1:0]         m_rvfi_mem_wdata_o
 );
 
 
@@ -122,26 +125,41 @@ module miriscv_memory_stage
   // Local declarations //
   ////////////////////////
 
-  logic [XLEN-1:0] lsu_result;
-  logic            lsu_stall_req;
-  logic            lsu_req;
-  logic [XLEN-1:0] m_result;
+  logic                    lsu_req;
 
+  logic                    m_valid_ff;
+
+  logic [XLEN-1:0]         m_alu_result_ff;
+  logic [XLEN-1:0]         m_mdu_result_ff;
+
+  logic                    m_mem_req_ff;
+  logic [MEM_ACCESS_W-1:0] m_mem_size_ff;
+  logic [1:0]              m_mem_addr_lu_ff;
+
+  logic                    m_gpr_wr_en_ff;
+  logic [GPR_ADDR_W-1:0]   m_gpr_wr_addr_ff;
+  logic [WB_SRC_W-1:0]     m_gpr_src_sel_ff;
+
+  logic                    m_branch_ff;
+  logic                    m_jal_ff;
+  logic                    m_jalr_ff;
+  logic [XLEN-1:0]         m_target_pc_ff;
+  logic [XLEN-1:0]         m_next_pc_ff;
+  logic                    m_prediction_ff;
+  logic                    m_br_j_taken_ff;
 
   /////////////////////
   // Load-Store Unit //
   /////////////////////
 
-  assign lsu_req = e_mem_req_i & e_valid_i;
+  assign lsu_req = e_mem_req_i & e_valid_i & ~cu_stall_m_i;
 
-  miriscv_lsu
-  i_lsu
+  miriscv_mem_req_unit
+  i_mem_req
   (
     .clk_i                   ( clk_i         ),
     .arstn_i                 ( arstn_i       ),
 
-    .data_rvalid_i           ( data_rvalid_i ),
-    .data_rdata_i            ( data_rdata_i  ),
     .data_req_o              ( data_req_o    ),
     .data_we_o               ( data_we_o     ),
     .data_be_o               ( data_be_o     ),
@@ -154,56 +172,164 @@ module miriscv_memory_stage
     .lsu_we_i                ( e_mem_we_i    ),
     .lsu_size_i              ( e_mem_size_i  ),
     .lsu_addr_i              ( e_mem_addr_i  ),
-    .lsu_data_i              ( e_mem_data_i  ),
-    .lsu_data_o              ( lsu_result    ),
-
-    .lsu_stall_o             ( lsu_stall_req )
+    .lsu_data_i              ( e_mem_data_i  )
   );
 
+  ///////////////////////
+  // Pipeline register //
+  ///////////////////////
 
-  assign m_result = data_wdata_o;
+  always_ff @(posedge clk_i or negedge arstn_i) begin
+    if (~arstn_i)
+      m_valid_ff <= '0;
+    else if (cu_kill_m_i)
+      m_valid_ff <= '0;
+    else if (~cu_stall_m_i)
+      m_valid_ff <= e_valid_i;
+  end
 
-  assign m_valid_o       = e_valid_i;
-  assign m_gpr_wr_en_o   = e_gpr_wr_en_i & e_valid_i & ~cu_stall_m_i;
-  assign m_gpr_wr_addr_o = e_gpr_wr_addr_i;
-  assign m_gpr_wr_data_o = m_result;
+  always_ff @(posedge clk_i) begin
+    if (e_valid_i & ~cu_stall_m_i) begin
+      m_alu_result_ff  <= e_alu_result_i;
+      m_mdu_result_ff  <= e_mdu_result_i;
 
-  assign m_branch_o      = e_branch_i;
-  assign m_jal_o         = e_jal_i;
-  assign m_jalr_o        = e_jalr_i;
-  assign m_target_pc_o   = e_target_pc_i;
-  assign m_next_pc_o     = e_next_pc_i;
-  assign m_prediction_o  = e_prediction_i;
-  assign m_br_j_taken_o  = e_br_j_taken_i;
+      m_mem_req_ff     <= e_mem_req_i;
+      m_mem_size_ff    <= e_mem_size_i;
+      m_mem_addr_lu_ff <= e_mem_addr_i[1:0];
 
-  assign m_stall_req_o   = lsu_stall_req;
+      m_gpr_wr_en_ff   <= e_gpr_wr_en_i;
+      m_gpr_wr_addr_ff <= e_gpr_wr_addr_i;
+      m_gpr_src_sel_ff <= e_gpr_src_sel_i;
 
+      m_branch_ff      <= e_branch_i;
+      m_jal_ff         <= e_jal_i;
+      m_jalr_ff        <= e_jalr_i;
+      m_target_pc_ff   <= e_target_pc_i;
+      m_next_pc_ff     <= e_next_pc_i;
+      m_prediction_ff  <= e_prediction_i;
+      m_br_j_taken_ff  <= e_br_j_taken_i;
+
+    end
+  end
+
+  assign m_valid_o       = m_valid_ff;
+
+  assign m_alu_result_o  = m_alu_result_ff;
+  assign m_mdu_result_o  = m_mdu_result_ff;
+
+  assign m_mem_req_o     = m_mem_req_ff;
+  assign m_mem_size_o    = m_mem_size_ff;
+  assign m_mem_addr_lu_o = m_mem_addr_lu_ff;
+
+  assign m_gpr_wr_en_o   = m_gpr_wr_en_ff;
+  assign m_gpr_wr_addr_o = m_gpr_wr_addr_ff;
+  assign m_gpr_src_sel_o = m_gpr_src_sel_ff;
+
+  assign m_branch_o      = m_branch_ff;
+  assign m_jal_o         = m_jal_ff;
+  assign m_jalr_o        = m_jalr_ff;
+  assign m_target_pc_o   = m_target_pc_ff;
+  assign m_next_pc_o     = m_next_pc_ff;
+  assign m_prediction_o  = m_prediction_ff;
+  assign m_br_j_taken_o  = m_br_j_taken_ff;
+
+  assign m_stall_req_o   = '0;
 
   ////////////////////
   // RVFI interface //
   ////////////////////
 
-  assign m_rvfi_wb_data_o        = m_result;
-  assign m_rvfi_wb_we_o          = e_rvfi_wb_we_i;
-  assign m_rvfi_wb_rd_addr_o     = e_rvfi_wb_rd_addr_i;
-  assign m_rvfi_instr_o          = e_rvfi_instr_i;
-  assign m_rvfi_rs1_addr_o       = e_rvfi_rs1_addr_i;
-  assign m_rvfi_rs2_addr_o       = e_rvfi_rs2_addr_i;
-  assign m_rvfi_op1_gpr_o        = e_rvfi_op1_gpr_i;
-  assign m_rvfi_op2_gpr_o        = e_rvfi_op2_gpr_i;
-  assign m_rvfi_rs1_rdata_o      = e_rvfi_rs1_rdata_i;
-  assign m_rvfi_rs2_rdata_o      = e_rvfi_rs2_rdata_i;
-  assign m_rvfi_current_pc_o     = e_rvfi_current_pc_i;
-  assign m_rvfi_next_pc_o        = e_rvfi_next_pc_i;
-  assign m_rvfi_valid_o          = e_rvfi_valid_i & ~cu_stall_m_i;
-  assign m_rvfi_trap_o           = e_rvfi_trap_i;
-  assign m_rvfi_intr_o           = e_rvfi_intr_i;
-  assign m_rvfi_mem_req_o        = e_rvfi_mem_req_i;
-  assign m_rvfi_mem_we_o         = e_rvfi_mem_we_i;
-  assign m_rvfi_mem_size_o       = e_rvfi_mem_size_i;
-  assign m_rvfi_mem_addr_o       = e_rvfi_mem_addr_i;
-  assign m_rvfi_mem_wdata_o      = e_rvfi_mem_wdata_i;
-  assign m_rvfi_mem_rdata_o      = lsu_result;
+  if (RVFI) begin
+    always_ff @(posedge clk_i or negedge arstn_i) begin
+      if(~arstn_i) begin
+        m_rvfi_wb_we_o          <= '0;
+        m_rvfi_wb_rd_addr_o     <= '0;
+        m_rvfi_instr_o          <= '0;
+        m_rvfi_rs1_addr_o       <= '0;
+        m_rvfi_rs2_addr_o       <= '0;
+        m_rvfi_op1_gpr_o        <= '0;
+        m_rvfi_op2_gpr_o        <= '0;
+        m_rvfi_rs1_rdata_o      <= '0;
+        m_rvfi_rs2_rdata_o      <= '0;
+        m_rvfi_current_pc_o     <= '0;
+        m_rvfi_next_pc_o        <= '0;
+        m_rvfi_valid_o          <= '0;
+        m_rvfi_trap_o           <= '0;
+        m_rvfi_intr_o           <= '0;
+        m_rvfi_mem_req_o        <= '0;
+        m_rvfi_mem_we_o         <= '0;
+        m_rvfi_mem_size_o       <= '0;
+        m_rvfi_mem_addr_o       <= '0;
+        m_rvfi_mem_wdata_o      <= '0;
+      end
 
+      else if (cu_kill_m_i) begin
+        m_rvfi_wb_we_o          <= '0;
+        m_rvfi_wb_rd_addr_o     <= '0;
+        m_rvfi_instr_o          <= '0;
+        m_rvfi_rs1_addr_o       <= '0;
+        m_rvfi_rs2_addr_o       <= '0;
+        m_rvfi_op1_gpr_o        <= '0;
+        m_rvfi_op2_gpr_o        <= '0;
+        m_rvfi_rs1_rdata_o      <= '0;
+        m_rvfi_rs2_rdata_o      <= '0;
+        m_rvfi_current_pc_o     <= '0;
+        m_rvfi_next_pc_o        <= '0;
+        m_rvfi_valid_o          <= '0;
+        m_rvfi_trap_o           <= '0;
+        m_rvfi_intr_o           <= '0;
+        m_rvfi_mem_req_o        <= '0;
+        m_rvfi_mem_we_o         <= '0;
+        m_rvfi_mem_size_o       <= '0;
+        m_rvfi_mem_addr_o       <= '0;
+        m_rvfi_mem_wdata_o      <= '0;
+      end
+
+      else if (~cu_stall_m_i) begin
+        m_rvfi_wb_we_o          <= e_rvfi_wb_we_i;
+        m_rvfi_wb_rd_addr_o     <= e_rvfi_wb_rd_addr_i;
+        m_rvfi_instr_o          <= e_rvfi_instr_i;
+        m_rvfi_rs1_addr_o       <= e_rvfi_rs1_addr_i;
+        m_rvfi_rs2_addr_o       <= e_rvfi_rs2_addr_i;
+        m_rvfi_op1_gpr_o        <= e_rvfi_op1_gpr_i;
+        m_rvfi_op2_gpr_o        <= e_rvfi_op2_gpr_i;
+        m_rvfi_rs1_rdata_o      <= e_rvfi_rs1_rdata_i;
+        m_rvfi_rs2_rdata_o      <= e_rvfi_rs2_rdata_i;
+        m_rvfi_current_pc_o     <= e_rvfi_current_pc_i;
+        m_rvfi_next_pc_o        <= e_rvfi_next_pc_i;
+        m_rvfi_valid_o          <= e_rvfi_valid_i;
+        m_rvfi_trap_o           <= e_rvfi_trap_i;
+        m_rvfi_intr_o           <= e_rvfi_intr_i;
+        m_rvfi_mem_req_o        <= e_rvfi_mem_req_i;
+        m_rvfi_mem_we_o         <= e_rvfi_mem_we_i;
+        m_rvfi_mem_size_o       <= e_rvfi_mem_size_i;
+        m_rvfi_mem_addr_o       <= e_rvfi_mem_addr_i;
+        m_rvfi_mem_wdata_o      <= e_rvfi_mem_wdata_i;
+      end
+
+    end
+  end
+
+  else begin
+    assign m_rvfi_wb_we_o      = '0;
+    assign m_rvfi_wb_rd_addr_o = '0;
+    assign m_rvfi_instr_o      = '0;
+    assign m_rvfi_rs1_addr_o   = '0;
+    assign m_rvfi_rs2_addr_o   = '0;
+    assign m_rvfi_op1_gpr_o    = '0;
+    assign m_rvfi_op2_gpr_o    = '0;
+    assign m_rvfi_rs1_rdata_o  = '0;
+    assign m_rvfi_rs2_rdata_o  = '0;
+    assign m_rvfi_current_pc_o = '0;
+    assign m_rvfi_next_pc_o    = '0;
+    assign m_rvfi_valid_o      = '0;
+    assign m_rvfi_trap_o       = '0;
+    assign m_rvfi_intr_o       = '0;
+    assign m_rvfi_mem_req_o    = '0;
+    assign m_rvfi_mem_we_o     = '0;
+    assign m_rvfi_mem_size_o   = '0;
+    assign m_rvfi_mem_addr_o   = '0;
+    assign m_rvfi_mem_wdata_o  = '0;
+  end
 
 endmodule
