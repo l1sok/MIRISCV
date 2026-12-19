@@ -10,6 +10,7 @@
 module miriscv_control_unit
   import miriscv_pkg::XLEN;
   import miriscv_gpr_pkg::GPR_ADDR_W;
+  import miriscv_cu_pkg::*;
 (
   input  logic                  clk_i,
   input  logic                  arstn_i,
@@ -36,6 +37,12 @@ module miriscv_control_unit
   input  logic [GPR_ADDR_W-1:0] m_cu_rd_addr_i,
   input  logic                  m_cu_rd_we_i,
 
+  input  logic                  d_mem_req_i,
+  input  logic                  d_mem_we_i,
+
+  input  logic                  e_mem_req_i,
+  input  logic                  e_mem_we_i,
+
   input  logic                  f_valid_i,
   input  logic                  d_valid_i,
   input  logic                  e_valid_i,
@@ -49,6 +56,9 @@ module miriscv_control_unit
   input  logic [XLEN-1:0]       w_next_pc_i,
   input  logic                  w_prediction_i,
   input  logic                  w_br_j_taken_i,
+
+  output logic [1:0]            cu_rs1_bypass_o,
+  output logic [1:0]            cu_rs2_bypass_o,
 
   output logic                  cu_stall_f_o,
   output logic                  cu_stall_d_o,
@@ -85,7 +95,6 @@ module miriscv_control_unit
 
   logic       w_raw_hazard_rs1;
   logic       w_raw_hazard_rs2;
-  logic       w_raw_hazard;
 
   //////////////////////
   // Pipeline control //
@@ -114,8 +123,8 @@ module miriscv_control_unit
                           & (d_cu_rd_addr_i != '0); // No hazards for x0
 
 
-  assign e_raw_hazard = e_raw_hazard_rs1
-                      | e_raw_hazard_rs2;
+  assign e_raw_hazard = (e_raw_hazard_rs1 | e_raw_hazard_rs2)
+                            & d_mem_req_i & ~d_mem_we_i;
 
   assign m_raw_hazard_rs1 = f_cu_rs1_req_i & f_valid_i
                           & e_cu_rd_we_i & e_valid_i
@@ -127,8 +136,9 @@ module miriscv_control_unit
                           & (f_cu_rs2_addr_i == e_cu_rd_addr_i)
                           & (e_cu_rd_addr_i != '0); // No hazards for x0
 
-  assign m_raw_hazard = m_raw_hazard_rs1
-                      | m_raw_hazard_rs2;
+  assign m_raw_hazard = ((m_raw_hazard_rs1 & ~e_raw_hazard_rs1)
+                             | (m_raw_hazard_rs2 & ~e_raw_hazard_rs2))
+                            & e_mem_req_i & ~e_mem_we_i;
 
   assign w_raw_hazard_rs1 = f_cu_rs1_req_i & f_valid_i
                           & m_cu_rd_we_i & m_valid_i
@@ -140,14 +150,20 @@ module miriscv_control_unit
                           & (f_cu_rs2_addr_i == m_cu_rd_addr_i)
                           & (m_cu_rd_addr_i != '0); // No hazards for x0
 
-  assign w_raw_hazard = w_raw_hazard_rs1
-                      | w_raw_hazard_rs2;
-
-  assign cu_stall_f_o = w_stall_req_i | m_stall_req_i | e_stall_req_i | d_stall_req_i  | e_raw_hazard | m_raw_hazard | w_raw_hazard;
+  assign cu_stall_f_o = cu_stall_d_o | e_raw_hazard | m_raw_hazard;
   assign cu_stall_d_o = w_stall_req_i | m_stall_req_i | e_stall_req_i | d_stall_req_i;
   assign cu_stall_e_o = w_stall_req_i | m_stall_req_i | e_stall_req_i;
   assign cu_stall_m_o = w_stall_req_i | m_stall_req_i;
   assign cu_stall_w_o = w_stall_req_i;
+
+
+  assign cu_rs1_bypass_o = e_raw_hazard_rs1 ? BYPASS_E :
+                           m_raw_hazard_rs1 ? BYPASS_M :
+                           w_raw_hazard_rs1 ? BYPASS_W : NO_BYPASS;
+
+  assign cu_rs2_bypass_o = e_raw_hazard_rs2 ? BYPASS_E :
+                           m_raw_hazard_rs2 ? BYPASS_M :
+                           w_raw_hazard_rs2 ? BYPASS_W : NO_BYPASS;
 
 
   assign cu_mispredict = w_valid_i & (w_prediction_i ^ w_br_j_taken_i);

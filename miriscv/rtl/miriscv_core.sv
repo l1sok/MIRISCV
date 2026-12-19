@@ -15,6 +15,7 @@ module miriscv_core
   import miriscv_mdu_pkg::MDU_OP_W;
   import miriscv_lsu_pkg::MEM_ACCESS_W;
   import miriscv_decode_pkg::WB_SRC_W;
+  import miriscv_decode_pkg::MDU_DATA;
 #(
   parameter bit RVFI = 1'b1
 ) (
@@ -119,6 +120,11 @@ module miriscv_core
   logic [GPR_ADDR_W-1:0]   cu_rs2_addr     [f:f];
   logic                    cu_rs2_req      [f:f];
 
+  logic [1:0]              cu_rs1_bypass;
+  logic [1:0]              cu_rs2_bypass;
+  logic [XLEN-1:0]         ex_bypass_data;
+  logic [XLEN-1:0]         mem_bypass_data;
+
   logic [XLEN-1:0]         rvfi_wb_data    [m:w];
   logic                    rvfi_wb_we      [f:w];
   logic [GPR_ADDR_W-1:0]   rvfi_wb_rd_addr [f:w];
@@ -179,6 +185,8 @@ module miriscv_core
   // Decode stage //
   //////////////////
 
+  assign mem_bypass_data = (gpr_src_sel[e] == MDU_DATA) ? mdu_result[e] : alu_result[e];
+
   miriscv_decode_stage
   #(
     .RVFI ( RVFI )
@@ -192,6 +200,10 @@ module miriscv_core
     .cu_stall_d_i        ( cu_stall        [d] ),
     .cu_stall_f_i        ( cu_stall        [f] ),
     .d_stall_req_o       ( cu_stall_req    [d] ),
+    .cu_rs1_bypass_i     ( cu_rs1_bypass        ),
+    .cu_rs2_bypass_i     ( cu_rs2_bypass        ),
+    .ex_bypass_data_i    ( ex_bypass_data       ),
+    .mem_bypass_data_i   ( mem_bypass_data      ),
 
     .f_instr_i           ( instr           [f] ),
     .f_current_pc_i      ( current_pc      [f] ),
@@ -273,6 +285,7 @@ module miriscv_core
     .cu_stall_e_i        ( cu_stall        [e] ),
     .cu_stall_m_i        ( cu_stall        [m] ),
     .e_stall_req_o       ( cu_stall_req    [e] ),
+    .ex_bypass_data_o    ( ex_bypass_data      ),
 
     .d_valid_i           ( valid           [d] ),
 
@@ -610,7 +623,15 @@ module miriscv_core
     .e_cu_rd_we_i       ( gpr_wr_en      [e] ),
 
     .m_cu_rd_addr_i     ( gpr_wr_addr    [m] ),
-    .m_cu_rd_we_i       ( gpr_wr_en      [m] ),
+    .m_cu_rd_we_i       ( gpr_wr_en      [w] ),
+
+    .d_mem_req_i       ( mem_req        [d] ),
+    .d_mem_we_i        ( mem_we         [d] ),
+    .e_mem_req_i       ( mem_req        [e] ),
+    .e_mem_we_i        ( mem_we         [e] ),
+
+    .cu_rs1_bypass_o    ( cu_rs1_bypass      ),
+    .cu_rs2_bypass_o    ( cu_rs2_bypass      ),
 
     .w_branch_i         ( branch         [w] ),
     .w_jal_i            ( jal            [w] ),

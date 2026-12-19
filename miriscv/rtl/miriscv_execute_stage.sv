@@ -15,6 +15,7 @@ module miriscv_execute_stage
   import miriscv_mdu_pkg::MDU_OP_W;
   import miriscv_lsu_pkg::MEM_ACCESS_W;
   import miriscv_decode_pkg::WB_SRC_W;
+  import miriscv_decode_pkg::MDU_DATA;
 #(
   parameter bit RVFI = 1'b0
 ) (
@@ -27,6 +28,7 @@ module miriscv_execute_stage
   input  logic                    cu_stall_e_i,
   input  logic                    cu_stall_m_i,
   output logic                    e_stall_req_o,
+  output logic [XLEN-1:0]         ex_bypass_data_o,
 
   // From Decode
   input  logic                    d_valid_i,
@@ -255,6 +257,7 @@ module miriscv_execute_stage
   assign e_br_j_taken_o  = e_br_j_taken_ff;
 
   assign e_stall_req_o   = mdu_stall_req;
+  assign ex_bypass_data_o = (d_gpr_src_sel_i == MDU_DATA) ? mdu_result : alu_result;
 
 
   ////////////////////

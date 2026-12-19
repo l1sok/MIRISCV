@@ -15,6 +15,7 @@ module miriscv_decode_stage
   import miriscv_mdu_pkg::MDU_OP_W;
   import miriscv_lsu_pkg::MEM_ACCESS_W;
   import miriscv_decode_pkg::*;
+  import miriscv_cu_pkg::*;
 #(
   parameter bit RVFI = 1'b0
 ) (
@@ -27,6 +28,10 @@ module miriscv_decode_stage
   input  logic                    cu_stall_d_i,
   input  logic                    cu_stall_f_i,
   output logic                    d_stall_req_o,
+  input  logic [1:0]              cu_rs1_bypass_i,
+  input  logic [1:0]              cu_rs2_bypass_i,
+  input  logic [XLEN-1:0]         ex_bypass_data_i,
+  input  logic [XLEN-1:0]         mem_bypass_data_i,
 
   // From Fetch
   input  logic [ILEN-1:0]         f_instr_i,
@@ -133,8 +138,10 @@ module miriscv_decode_stage
   logic                    d_jalr;
 
   logic [GPR_ADDR_W-1:0]   r1_addr;
+  logic [XLEN-1:0]         r1_data_gpr;
   logic [XLEN-1:0]         r1_data;
   logic [GPR_ADDR_W-1:0]   r2_addr;
+  logic [XLEN-1:0]         r2_data_gpr;
   logic [XLEN-1:0]         r2_data;
   logic [GPR_ADDR_W-1:0]   rd_addr;
 
@@ -261,10 +268,26 @@ module miriscv_decode_stage
     .wr_data_i  ( gpr_wr_data ),
 
     .r1_addr_i  ( r1_addr     ),
-    .r1_data_o  ( r1_data     ),
+    .r1_data_o  ( r1_data_gpr ),
     .r2_addr_i  ( r2_addr     ),
-    .r2_data_o  ( r2_data     )
+    .r2_data_o  ( r2_data_gpr )
   );
+
+  always_comb begin
+    case (cu_rs1_bypass_i)
+      BYPASS_E: r1_data = ex_bypass_data_i;
+      BYPASS_M: r1_data = mem_bypass_data_i;
+      BYPASS_W: r1_data = gpr_wr_data;
+      default:  r1_data = r1_data_gpr;
+    endcase
+
+    case (cu_rs2_bypass_i)
+      BYPASS_E: r2_data = ex_bypass_data_i;
+      BYPASS_M: r2_data = mem_bypass_data_i;
+      BYPASS_W: r2_data = gpr_wr_data;
+      default:  r2_data = r2_data_gpr;
+    endcase
+  end
 
 
   //////////////////////////////
