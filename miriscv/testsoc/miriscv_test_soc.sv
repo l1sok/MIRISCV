@@ -97,7 +97,7 @@ module miriscv_test_soc
 
 
   assign core_data_rdata = ~core_data_rsp_sel_ff[1] ? dmem_data_rdata :
-                           (core_data_rsp_sel_ff[0] ? timer_prdata_ff : uart_prdata_ff)
+                           (core_data_rsp_sel_ff[0] ? timer_prdata_ff : uart_prdata_ff);
 
 
   always_ff @(posedge clk_i) begin
