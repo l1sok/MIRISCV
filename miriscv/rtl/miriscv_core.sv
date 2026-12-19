@@ -271,6 +271,7 @@ module miriscv_core
 
     .cu_kill_e_i         ( cu_kill         [e] ),
     .cu_stall_e_i        ( cu_stall        [e] ),
+    .cu_stall_m_i        ( cu_stall        [m] ),
     .e_stall_req_o       ( cu_stall_req    [e] ),
 
     .d_valid_i           ( valid           [d] ),

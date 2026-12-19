@@ -38,7 +38,9 @@
 #    "rtl/miriscv_fetch_unit.sv"
 #    "rtl/miriscv_gpr.sv"
 #    "rtl/include/miriscv_lsu_pkg.sv"
-#    "rtl/miriscv_lsu.sv"
+#    "rtl/miriscv_mem_req_unit.sv"
+#    "rtl/miriscv_load_mem_unit.sv"
+#    "rtl/miriscv_write_back_stage.sv"
 #    "rtl/miriscv_mdu.sv"
 #    "rtl/miriscv_memory_stage.sv"
 #    "rtl/miriscv_rvfi_controller.sv"
@@ -89,7 +91,9 @@ proc checkRequiredFiles { origin_dir} {
  "[file normalize "$origin_dir/rtl/miriscv_fetch_unit.sv"]"\
  "[file normalize "$origin_dir/rtl/miriscv_gpr.sv"]"\
  "[file normalize "$origin_dir/rtl/include/miriscv_lsu_pkg.sv"]"\
- "[file normalize "$origin_dir/rtl/miriscv_lsu.sv"]"\
+ "[file normalize "$origin_dir/rtl/miriscv_mem_req_unit.sv"]"\
+ "[file normalize "$origin_dir/rtl/miriscv_load_mem_unit.sv"]"\
+ "[file normalize "$origin_dir/rtl/miriscv_write_back_stage.sv"]"\
  "[file normalize "$origin_dir/rtl/miriscv_mdu.sv"]"\
  "[file normalize "$origin_dir/rtl/miriscv_memory_stage.sv"]"\
  "[file normalize "$origin_dir/rtl/miriscv_rvfi_controller.sv"]"\
@@ -247,7 +251,9 @@ set files [list \
  [file normalize "${origin_dir}/rtl/miriscv_fetch_unit.sv"] \
  [file normalize "${origin_dir}/rtl/miriscv_gpr.sv"] \
  [file normalize "${origin_dir}/rtl/include/miriscv_lsu_pkg.sv"] \
- [file normalize "${origin_dir}/rtl/miriscv_lsu.sv"] \
+ [file normalize "${origin_dir}/rtl/miriscv_mem_req_unit.sv"] \
+ [file normalize "${origin_dir}/rtl/miriscv_load_mem_unit.sv"] \
+ [file normalize "${origin_dir}/rtl/miriscv_write_back_stage.sv"] \
  [file normalize "${origin_dir}/rtl/miriscv_mdu.sv"] \
  [file normalize "${origin_dir}/rtl/miriscv_memory_stage.sv"] \
  [file normalize "${origin_dir}/rtl/miriscv_rvfi_controller.sv"] \
@@ -356,7 +362,17 @@ set file [file normalize $file]
 set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
 set_property -name "file_type" -value "SystemVerilog" -objects $file_obj
 
-set file "$origin_dir/rtl/miriscv_lsu.sv"
+set file "$origin_dir/rtl/miriscv_mem_req_unit.sv"
+set file [file normalize $file]
+set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
+set_property -name "file_type" -value "SystemVerilog" -objects $file_obj
+
+set file "$origin_dir/rtl/miriscv_load_mem_unit.sv"
+set file [file normalize $file]
+set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
+set_property -name "file_type" -value "SystemVerilog" -objects $file_obj
+
+set file "$origin_dir/rtl/miriscv_write_back_stage.sv"
 set file [file normalize $file]
 set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
 set_property -name "file_type" -value "SystemVerilog" -objects $file_obj

@@ -25,6 +25,7 @@ module miriscv_execute_stage
   // Control unit
   input  logic                    cu_kill_e_i,
   input  logic                    cu_stall_e_i,
+  input  logic                    cu_stall_m_i,
   output logic                    e_stall_req_o,
 
   // From Decode
@@ -182,7 +183,7 @@ module miriscv_execute_stage
     .mdu_port_b_i    ( d_op2_i           ),
     .mdu_op_i        ( d_mdu_operation_i ),
     .mdu_kill_i      ( cu_kill_e_i       ),
-    .mdu_keep_i      ( 1'b0              ),
+    .mdu_keep_i      ( cu_stall_m_i     ),
     .mdu_result_o    ( mdu_result        ),
     .mdu_stall_req_o ( mdu_stall_req     )
   );
@@ -197,8 +198,10 @@ module miriscv_execute_stage
       e_valid_ff <= '0;
     else if (cu_kill_e_i)
       e_valid_ff <= '0;
-    else if (~cu_stall_e_i)
-      e_valid_ff <= d_valid_i;
+    // If MEM can advance while EX waits for MDU, consume the old entry
+    // and leave a bubble in EX/MEM.
+    else if (~cu_stall_m_i)
+      e_valid_ff <= d_valid_i & ~cu_stall_e_i;
   end
 
 
@@ -324,6 +327,8 @@ module miriscv_execute_stage
         e_rvfi_mem_size_o       <= d_rvfi_mem_size_i;
         e_rvfi_mem_addr_o       <= d_rvfi_mem_addr_i;
         e_rvfi_mem_wdata_o      <= d_rvfi_mem_wdata_i;
+      end else if (~cu_stall_m_i) begin
+        e_rvfi_valid_o          <= '0;
       end
 
     end

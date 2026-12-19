@@ -185,7 +185,7 @@ module miriscv_write_back_stage
   assign w_rvfi_rs1_rdata_o      = m_rvfi_rs1_rdata_i;
   assign w_rvfi_rs2_rdata_o      = m_rvfi_rs2_rdata_i;
   assign w_rvfi_current_pc_o     = m_rvfi_current_pc_i;
-  assign w_rvfi_next_pc_o        = m_rvfi_next_pc_i;
+  assign w_rvfi_next_pc_o        = m_br_j_taken_i ? m_target_pc_i : m_rvfi_next_pc_i;
   assign w_rvfi_valid_o          = m_rvfi_valid_i & ~cu_stall_w_i;
   assign w_rvfi_trap_o           = m_rvfi_trap_i;
   assign w_rvfi_intr_o           = m_rvfi_intr_i;

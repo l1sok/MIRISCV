@@ -28,6 +28,7 @@ module miriscv_test_soc
 
   // data memory interface
   logic              core_data_rvalid_ff;
+  logic [1:0]        core_data_rsp_sel_ff;
   logic [XLEN-1:0]   core_data_rdata;
   logic              core_data_req;
   logic              core_data_we;
@@ -95,14 +96,22 @@ module miriscv_test_soc
   end
 
 
-  assign core_data_rdata  = (core_data_addr[31] == 'b1) ? (core_data_addr[12] == 'b1) ? timer_prdata_ff : uart_prdata_ff : dmem_data_rdata;
+  assign core_data_rdata = ~core_data_rsp_sel_ff[1] ? dmem_data_rdata :
+                           (core_data_rsp_sel_ff[0] ? timer_prdata_ff : uart_prdata_ff)
 
 
   always_ff @(posedge clk_i) begin
     if(!arstn_i) begin
-      core_data_rvalid_ff <= 'b0;
+      core_data_rvalid_ff  <= 'b0;
     end else begin
       core_data_rvalid_ff <= core_data_req;
+  end
+
+  always_ff @(posedge clk_i) begin
+    if(!arstn_i) begin
+      core_data_rsp_sel_ff <= '0;
+    end else if (core_data_req) begin
+        core_data_rsp_sel_ff <= {core_data_addr[31], core_data_addr[12]};
     end
   end
 
